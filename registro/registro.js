@@ -1,68 +1,65 @@
+const API = 'http://localhost:8080/api/v1';
 const btnregistro = document.getElementById('btn-registro');
 
-const datosEdificios = {
-    "ED001": [
-        { nombre: "Juan Pérez", rut: "223162485", estado: "Dentro", hora: "08:30" },
-        { nombre: "María Gómez", rut: "719676767", estado: "Fuera", hora: "12:15" },
-        { nombre: "Carlos Silva", rut: "267824045", estado: "Dentro", hora: "09:05" }
-    ],
-    "ED002": [
-        { nombre: "Ana Torres", rut: "172520432", estado: "Dentro", hora: "10:00" },
-        { nombre: "Pedro Morales", rut: "1765202", estado: "Fuera", hora: "11:40" }
-    ],
-    "ED003": [
-        { nombre: "Fernandito Silva", rut: "2103020212", estado: "Dentro", hora: "10:00" },
-        { nombre: "Anthony Miles", rut: "22030202", estado: "Fuera", hora: "11:40" }
-    ],
-    "ED004": [
-        { nombre: "Hernan Hernan", rut: "281654929", estado: "Dentro", hora: "13:00" },
-        { nombre: "Pancho Floo", rut: "216202023", estado: "Fuera", hora: "13:50" }
-    ]
-};
+function renderizarTabla(idEdificio, personas) {
+    const tbody = document.getElementById(`tbody-${idEdificio}`);
+    if (!tbody) return;
 
-function cargarDatosIniciales() {
-    for (const idEdificio in datosEdificios) {
-        const listaPersonas = datosEdificios[idEdificio];
-        const tbody = document.getElementById(`tbody-${idEdificio}`);
-        if (!tbody) continue;
+    tbody.innerHTML = '';
 
-        if (listaPersonas.length > 0) {
-            tbody.innerHTML = '';
+    if (personas.length === 0) {
+        const trVacia = document.createElement('tr');
+        trVacia.className = 'fila-vacia';
+        const td = document.createElement('td');
+        td.colSpan = 4;
+        td.textContent = 'Sin registros de personas';
+        trVacia.appendChild(td);
+        tbody.appendChild(trVacia);
+    }
+
+    personas.forEach(p => {
+        const tr = document.createElement('tr');
+
+        const tdNombre = document.createElement('td');
+        tdNombre.textContent = p.visitante ? `${p.nomPersona} (Visitante)` : p.nomPersona;
+
+        const tdRut = document.createElement('td');
+        tdRut.textContent = p.rut;
+
+        const tdEstado = document.createElement('td');
+        const strongEstado = document.createElement('strong');
+        const esDentro = p.estado === 'DENTRO';
+        strongEstado.className = `status ${esDentro ? 'dentro' : 'fuera'}`;
+        strongEstado.textContent = esDentro ? 'Dentro' : 'Fuera';
+        tdEstado.appendChild(strongEstado);
+
+        const tdHora = document.createElement('td');
+        tdHora.textContent = p.hora;
+
+        tr.appendChild(tdNombre);
+        tr.appendChild(tdRut);
+        tr.appendChild(tdEstado);
+        tr.appendChild(tdHora);
+        tbody.appendChild(tr);
+    });
+
+    actualizarContador(idEdificio);
+}
+
+async function cargarDatos() {
+    try {
+        const res = await fetch(`${API}/Edificio/personas`);
+        if (!res.ok) throw new Error('Respuesta no válida');
+        const datos = await res.json();
+        for (const idEdificio in datos) {
+            renderizarTabla(idEdificio, datos[idEdificio]);
         }
-
-        listaPersonas.forEach(p => {
-            const tr = document.createElement('tr');
-            tr.setAttribute('nombre', p.nombre.toLowerCase());
-
-            const tdNombre = document.createElement('td');
-            tdNombre.textContent = p.nombre;
-
-            const tdRut = document.createElement('td');
-            tdRut.textContent = p.rut;
-
-            const tdEstado = document.createElement('td');
-            const strongEstado = document.createElement('strong');
-            const esDentro = p.estado === 'Dentro';
-            strongEstado.className = `status ${esDentro ? 'dentro' : 'fuera'}`;
-            strongEstado.textContent = p.estado;
-            tdEstado.appendChild(strongEstado);
-
-            const tdHora = document.createElement('td');
-            tdHora.textContent = p.hora;
-
-            tr.appendChild(tdNombre);
-            tr.appendChild(tdRut);
-            tr.appendChild(tdEstado);
-            tr.appendChild(tdHora);
-
-            tbody.appendChild(tr);
-        });
-
-        actualizarContador(idEdificio);
+    } catch (e) {
+        alert('No se pudieron cargar los datos del servidor.');
     }
 }
 
-btnregistro.addEventListener('click', function () {
+btnregistro.addEventListener('click', async function () {
     const idEdificio = document.getElementById('selectEdificio').value;
     const inputNombre = document.getElementById('nombre');
     const inputRut = document.getElementById('rut');
@@ -75,30 +72,27 @@ btnregistro.addEventListener('click', function () {
     let esValido = true;
 
     if (nombreInput === '') {
-        document.getElementById('errorNombre').textContent = 'Tienes que agregar un nombre.';
+        errorNombre.textContent = 'Tienes que agregar un nombre.';
         esValido = false;
     } else {
         errorNombre.textContent = '';
     }
 
-
     if (rutInput === '') {
-        document.getElementById('errorRUT').textContent = 'Tienes que agregar un RUT.';
+        errorRUT.textContent = 'Tienes que agregar un RUT.';
         esValido = false;
     } else if (rutInput.length !== 9) {
-        document.getElementById('errorRUT').textContent = 'El RUT debe tener 9 digitos.';
+        errorRUT.textContent = 'El RUT debe tener 9 caracteres.';
         esValido = false;
     } else {
         errorRUT.textContent = '';
     }
 
-
     if (idEdificio === '') {
-        document.getElementById('errorEdificio').textContent = 'Tienes que escoger un edificio';
+        errorEdificio.textContent = 'Tienes que escoger un edificio';
         esValido = false;
     } else {
         errorEdificio.textContent = '';
-
     }
 
     const radioSeleccionado = document.querySelector('input[name="tipo_registro"]:checked');
@@ -107,79 +101,48 @@ btnregistro.addEventListener('click', function () {
         return;
     }
 
-    if (!esValido) {
-        return;
-    }
+    if (!esValido) return;
 
-    const valorRadio = radioSeleccionado.value;
-    const esEntrada = ['Entrada', 'Adentro', 'Dentro'].includes(valorRadio);
-    const nuevoEstado = esEntrada ? 'Dentro' : 'Fuera';
+    const tipo = radioSeleccionado.dataset.tipo;
+    const esVisitante = radioSeleccionado.dataset.visitante === 'true';
 
-    const ahora = new Date();
-    const horaFormateada = ahora.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+    btnregistro.disabled = true;
+    try {
+        const res = await fetch(`${API}/Edificio`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                nomPersona: nombreInput,
+                rut: rutInput.toUpperCase(),
+                edificioId: idEdificio,
+                tipo: tipo,
+                visitante: esVisitante
+            })
+        });
+        const data = await res.json().catch(() => ({}));
 
-    const tbody = document.getElementById(`tbody-${idEdificio}`);
-    if (!tbody) return;
-
-    const filaVacia = tbody.querySelector('.fila-vacia');
-    if (filaVacia) {
-        tbody.removeChild(filaVacia);
-    }
-
-    let filaPersona = tbody.querySelector(`tr[nombre="${nombreInput.toLowerCase()}"]`);
-
-    if (filaPersona) {
-        filaPersona.cells[1].textContent = rutInput;
-
-        const tdEstado = filaPersona.cells[2].querySelector('strong');
-        if (tdEstado) {
-            tdEstado.className = `status ${esEntrada ? 'dentro' : 'fuera'}`;
-            tdEstado.textContent = nuevoEstado;
+        if (!res.ok) {
+            alert(data.message || 'No se pudo registrar el movimiento.');
+            return;
         }
 
-        filaPersona.cells[3].textContent = horaFormateada;
-    } else {
-        const tr = document.createElement('tr');
-        tr.setAttribute('nombre', nombreInput.toLowerCase());
-
-        const tdNombre = document.createElement('td');
-        tdNombre.textContent = nombreInput;
-
-        const tdRut = document.createElement('td');
-        tdRut.textContent = rutInput;
-
-        const tdEstado = document.createElement('td');
-        const strongEstado = document.createElement('strong');
-        strongEstado.className = `status ${esEntrada ? 'dentro' : 'fuera'}`;
-        strongEstado.textContent = nuevoEstado;
-        tdEstado.appendChild(strongEstado);
-
-        const tdHora = document.createElement('td');
-        tdHora.textContent = horaFormateada;
-
-        tr.appendChild(tdNombre);
-        tr.appendChild(tdRut);
-        tr.appendChild(tdEstado);
-        tr.appendChild(tdHora);
-
-        tbody.appendChild(tr);
+        inputNombre.value = '';
+        inputRut.value = '';
+        await cargarDatos();
+    } catch (e) {
+        alert('No se pudo conectar con el servidor.');
+    } finally {
+        btnregistro.disabled = false;
     }
-
-    inputNombre.value = '';
-    inputRut.value = '';
-    actualizarContador(idEdificio);
 });
 
 function actualizarContador(idEdificio) {
     const tbody = document.getElementById(`tbody-${idEdificio}`);
     if (!tbody) return;
 
-    const estadosDentro = Array.from(tbody.querySelectorAll('.status.dentro'));
+    const dentro = tbody.querySelectorAll('.status.dentro').length;
     const badge = document.getElementById(`contador-${idEdificio}`);
-
-    if (badge) {
-        badge.textContent = `${estadosDentro.length} dentro`;
-    }
+    if (badge) badge.textContent = `${dentro} dentro`;
 }
 
-cargarDatosIniciales();
+cargarDatos();

@@ -54,22 +54,22 @@
                         <label>Tipo de movimiento:</label>
                         <div class="radioBtn">
                             <label class="btn-radio btn-entrada">
-                                <input type="radio" name="tipo_registro" value="Entrada" checked>
+                                <input type="radio" name="tipo_registro" value="entrada" data-tipo="ADENTRO" data-visitante="false" checked>
                                 <span>Entrada</span>
                             </label>
 
                             <label class="btn-radio btn-entrada">
-                                <input type="radio" name="tipo_registro" value="Entrada">
+                                <input type="radio" name="tipo_registro" value="entrada-visitante" data-tipo="ADENTRO" data-visitante="true">
                                 <span>Entrada<br>Visitante</span>
                             </label>
 
                             <label class="btn-radio btn-salida">
-                                <input type="radio" name="tipo_registro" value="Fuera">
+                                <input type="radio" name="tipo_registro" value="salida" data-tipo="AFUERA" data-visitante="false">
                                 <span>Salida</span>
                             </label>
 
                             <label class="btn-radio btn-salida">
-                                <input type="radio" name="tipo_registro" value="Fuera">
+                                <input type="radio" name="tipo_registro" value="salida-visitante" data-tipo="AFUERA" data-visitante="true">
                                 <span>Salida<br>Visitante</span>
                             </label>
                         </div>

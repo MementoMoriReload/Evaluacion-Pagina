@@ -1,3 +1,5 @@
+const API = 'http://localhost:8080/api/v1';
+
 document.addEventListener('DOMContentLoaded', () => {
     const form = document.getElementById('formRegistro');
     const contenedorLista = document.getElementById('listUsuarios');
@@ -8,6 +10,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const tarjetaRegistro = document.querySelector('.tarjeta-registro');
 
     const CLAVE_ADMIN = 'admin123';
+    const REGEX_EMAIL = /^[\w.+-]+@(duoc\.cl|profesor\.duoc\.cl|gmail\.com)$/;
 
     let usuarios = [];
     let usuarioActual = null;
@@ -17,7 +20,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!msjNotificacion) return;
 
         msjNotificacion.textContent = texto;
-        // Reemplazado con clases de alertas de Bootstrap
         msjNotificacion.className = tipo === 'eliminar' ? 'alert alert-danger' : 'alert alert-success';
         msjNotificacion.style.display = 'block';
 
@@ -34,6 +36,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('error-fechaNac').textContent = '';
         document.getElementById('error-telefono').textContent = '';
         document.getElementById('error-email').textContent = '';
+        document.getElementById('error-pass').textContent = '';
     }
 
     function validarFormulario() {
@@ -47,6 +50,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const fechaNac = document.getElementById('fechaNac').value;
         const telefono = document.getElementById('telefono').value.trim();
         const email = document.getElementById('email').value.trim();
+        const pass = document.getElementById('pass').value;
 
         if (tipoUsuario === '') {
             document.getElementById('error-tipoUsuario').textContent = 'Debe seleccionar un tipo de usuario.';
@@ -63,7 +67,7 @@ document.addEventListener('DOMContentLoaded', () => {
             document.getElementById('error-run').textContent = 'El RUT es obligatorio.';
             esValido = false;
         } else if (run.length !== 9) {
-            document.getElementById('error-run').textContent = 'El RUT debe tener solo 9 números.';
+            document.getElementById('error-run').textContent = 'El RUT debe tener 9 caracteres.';
             esValido = false;
         }
 
@@ -96,15 +100,26 @@ document.addEventListener('DOMContentLoaded', () => {
         if (email === '') {
             document.getElementById('error-email').textContent = 'El email es obligatorio.';
             esValido = false;
-        } else if (!email.includes('@')) {
-            document.getElementById('error-email').textContent = 'El email debe incluir "@".';
+        } else if (!REGEX_EMAIL.test(email)) {
+            document.getElementById('error-email').textContent = 'Use un correo @duoc.cl, @profesor.duoc.cl o @gmail.com.';
             esValido = false;
+        }
+
+        // La contraseña solo se pide al crear una cuenta nueva
+        if (indiceEdicion === null) {
+            if (pass === '') {
+                document.getElementById('error-pass').textContent = 'La contraseña es obligatoria.';
+                esValido = false;
+            } else if (pass.length < 4 || pass.length > 10) {
+                document.getElementById('error-pass').textContent = 'Debe tener entre 4 y 10 caracteres.';
+                esValido = false;
+            }
         }
 
         return esValido;
     }
 
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
         e.preventDefault();
 
         if (!validarFormulario()) return;
@@ -120,10 +135,36 @@ document.addEventListener('DOMContentLoaded', () => {
         };
 
         if (indiceEdicion === null) {
-            usuarios.push(usuario);
-            usuarioActual = usuario;
-            mostrarNotificacion('¡Usuario registrado con éxito!', 'exito');
+            btnEnviar.disabled = true;
+            try {
+                const res = await fetch(`${API}/auth/registro`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        rut: usuario.run,
+                        nombre: `${usuario.nombre} ${usuario.apellido}`,
+                        email: usuario.email,
+                        pass: document.getElementById('pass').value
+                    })
+                });
+                const data = await res.json().catch(() => ({}));
+
+                if (!res.ok) {
+                    mostrarNotificacion(data.message || 'No se pudo crear la cuenta.', 'eliminar');
+                    return;
+                }
+
+                usuarios.push(usuario);
+                usuarioActual = usuario;
+                mostrarNotificacion('¡Cuenta creada con éxito! Ya puedes iniciar sesión.', 'exito');
+            } catch (err) {
+                mostrarNotificacion('No se pudo conectar con el servidor.', 'eliminar');
+                return;
+            } finally {
+                btnEnviar.disabled = false;
+            }
         } else {
+            // La edición sigue siendo local: el backend aún no tiene endpoint para editar
             usuarios[indiceEdicion] = usuario;
             usuarioActual = usuario;
             indiceEdicion = null;
@@ -156,8 +197,8 @@ document.addEventListener('DOMContentLoaded', () => {
             tituloSeccion.textContent = esAdmin ? 'Usuarios Registrados' : 'Mi Cuenta';
         }
         if (bajadaSeccion) {
-            bajadaSeccion.textContent = esAdmin 
-                ? 'Lista global de usuarios ingresados en el sistema.' 
+            bajadaSeccion.textContent = esAdmin
+                ? 'Lista global de usuarios ingresados en el sistema.'
                 : 'Información de tu perfil actual.';
         }
 
@@ -168,15 +209,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
         listaAMostrar.forEach(({ user, originalIndex }) => {
             const tarjetaItem = document.createElement('div');
-            // Formato de tarjeta (Card) de Bootstrap
             tarjetaItem.className = 'card mb-3 p-3 shadow-sm';
 
-            // Botón eliminar con estilo Bootstrap Danger
             const botonEliminar = esAdmin
                 ? '<button type="button" class="btn btn-sm btn-danger ms-2" onclick="eliminarUsuario(' + originalIndex + ')">Eliminar</button>'
                 : '';
 
-            tarjetaItem.innerHTML = 
+            tarjetaItem.innerHTML =
                 '<div class="card-body p-0">' +
                     '<h5 class="card-title h4">' + user.nombre + ' ' + user.apellido + '</h5>' +
                     '<p class="card-text mb-1"><strong>Tipo:</strong> ' + user.tipoUsuario + '</p>' +
@@ -196,7 +235,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     mostrarUsuarios();
 
-    window.editarUsuario = function(index) {
+    window.editarUsuario = function (index) {
         limpiarErrores();
         const u = usuarios[index];
         document.getElementById('tipoUsuario').value = u.tipoUsuario;
@@ -211,7 +250,7 @@ document.addEventListener('DOMContentLoaded', () => {
         btnEnviar.textContent = 'Guardar Cambios';
     };
 
-    window.eliminarUsuario = function(index) {
+    window.eliminarUsuario = function (index) {
         const usuarioEliminado = usuarios[index];
 
         usuarios = usuarios.filter((_, i) => i !== index);
