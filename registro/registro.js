@@ -1,5 +1,52 @@
 const API = 'http://localhost:8080/api/v1';
 const btnregistro = document.getElementById('btn-registro');
+const PAGINA_LOGIN = '/inicioSesion/login.html';
+
+function obtenerToken() {
+    try {
+        const usuario = JSON.parse(localStorage.getItem('usuarioLogueado'));
+        if (usuario && usuario.token) {
+            return usuario.token;
+        }
+        return null;
+    } catch (e) {
+        return null;
+    }
+}
+
+function volverAlLogin(mensaje) {
+    localStorage.removeItem('usuarioLogueado');
+    alert(mensaje);
+    window.location.href = PAGINA_LOGIN;
+}
+
+// Agrega el token a la petición. Devuelve null si hay un problema de sesión o permisos.
+async function fetchConToken(url, opciones = {}) {
+    const token = obtenerToken();
+    if (!token) {
+        volverAlLogin('Debes iniciar sesión para continuar.');
+        return null;
+    }
+
+    const cabeceras = Object.assign({}, opciones.headers, {
+        Authorization: `Bearer ${token}`
+    });
+    const configuracion = Object.assign({}, opciones, { headers: cabeceras });
+
+    const res = await fetch(url, configuracion);
+
+    if (res.status === 401) {
+        volverAlLogin('Tu sesión no es válida o expiró. Inicia sesión nuevamente.');
+        return null;
+    }
+
+    if (res.status === 403) {
+        alert('No tienes permiso para realizar esta acción.');
+        return null;
+    }
+
+    return res;
+}
 
 function renderizarTabla(idEdificio, personas) {
     const tbody = document.getElementById(`tbody-${idEdificio}`);
@@ -48,7 +95,8 @@ function renderizarTabla(idEdificio, personas) {
 
 async function cargarDatos() {
     try {
-        const res = await fetch(`${API}/Edificio/personas`);
+        const res = await fetchConToken(`${API}/edificio/personas`);
+        if (!res) return;
         if (!res.ok) throw new Error('Respuesta no válida');
         const datos = await res.json();
         for (const idEdificio in datos) {
@@ -108,7 +156,7 @@ btnregistro.addEventListener('click', async function () {
 
     btnregistro.disabled = true;
     try {
-        const res = await fetch(`${API}/Edificio`, {
+        const res = await fetchConToken(`${API}/edificio`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -119,6 +167,7 @@ btnregistro.addEventListener('click', async function () {
                 visitante: esVisitante
             })
         });
+        if (!res) return;
         const data = await res.json().catch(() => ({}));
 
         if (!res.ok) {
